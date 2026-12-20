@@ -1,0 +1,40 @@
+# JavaScript dependencies and generated output
+node_modules/
+.next/
+out/
+dist/
+build/
+.turbo/
+
+# Python environments and caches
+.venv/
+venv/
+env/
+.uv-cache/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+pytest-cache-files-*/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Environment variables and secrets; keep templates tracked
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Generated build and test artifacts
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+*.log
+
+# uv-generated lock file is intentionally tracked
