@@ -1,6 +1,7 @@
 """Paragraph and heuristic sentence segmentation."""
 
 import re
+from collections.abc import Sequence
 
 _PARAGRAPH_SEPARATOR = re.compile(r"\n(?:[ \t]*\n)+")
 _ABBREVIATION_SUFFIX = re.compile(r"(?<![a-z])([a-z]+(?:\.[a-z]+)*)\.$")
@@ -30,6 +31,11 @@ _CLOSING_PUNCTUATION = set('"\'”’»)]}')
 def split_paragraphs(text: str) -> list[str]:
     """Split non-empty paragraphs while retaining single line breaks inside them."""
     return [part.strip() for part in _PARAGRAPH_SEPARATOR.split(text) if part.strip()]
+
+
+def split_paragraph_sentences(paragraphs: Sequence[str]) -> list[str]:
+    """Segment already-extracted paragraphs into M1 sentence units once."""
+    return [sentence for paragraph in paragraphs for sentence in split_sentences(paragraph)]
 
 
 def _is_decimal_point(text: str, index: int) -> bool:

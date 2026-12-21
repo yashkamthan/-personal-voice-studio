@@ -10,7 +10,7 @@ from app.schemas.samples import (
     SampleQuality,
 )
 from app.services.sample_processing.normalizer import normalize_text
-from app.services.sample_processing.segmenter import split_paragraphs
+from app.services.sample_processing.segmenter import split_paragraph_sentences, split_paragraphs
 from app.services.sample_processing.statistics import calculate_statistics
 
 VERY_SHORT_WORD_THRESHOLD = 20
@@ -24,7 +24,8 @@ def process_samples(samples: Sequence[SampleInput]) -> list[ProcessedSample]:
     for sample in samples:
         processed_text, was_normalized = normalize_text(sample.text)
         paragraphs = split_paragraphs(processed_text)
-        statistics = calculate_statistics(processed_text, paragraphs)
+        sentences = split_paragraph_sentences(paragraphs)
+        statistics = calculate_statistics(processed_text, paragraphs, sentences)
         is_empty = not processed_text.strip()
         digest = hashlib.sha256(processed_text.encode("utf-8")).hexdigest()
         is_duplicate = not is_empty and digest in seen_hashes
@@ -64,8 +65,7 @@ def process_samples(samples: Sequence[SampleInput]) -> list[ProcessedSample]:
                 )
             )
 
-        results.append(
-            ProcessedSample(
+        processed = ProcessedSample(
                 source_name=sample.source_name,
                 original_text=sample.text,
                 processed_text=processed_text,
@@ -79,6 +79,7 @@ def process_samples(samples: Sequence[SampleInput]) -> list[ProcessedSample]:
                 ),
                 warnings=warnings,
             )
-        )
+        processed._sentence_segments = sentences
+        results.append(processed)
 
     return results
