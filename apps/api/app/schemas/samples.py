@@ -1,6 +1,6 @@
 """Input and output schemas for writing-sample processing."""
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 MAX_SAMPLES_PER_BATCH = 10
 MAX_PASTED_CHARACTERS = 100_000
@@ -62,6 +62,8 @@ class SampleQuality(BaseModel):
 class ProcessedSample(BaseModel):
     """One processed sample and its derived information."""
 
+    _sentence_segments: list[str] = PrivateAttr(default_factory=list)
+
     source_name: str | None = None
     original_text: str
     processed_text: str
@@ -69,6 +71,16 @@ class ProcessedSample(BaseModel):
     statistics: SampleStatistics
     quality: SampleQuality
     warnings: list[ProcessingWarning]
+
+    @property
+    def normalized_text(self) -> str:
+        """Canonical processed text, exposed internally without changing API output."""
+        return self.processed_text
+
+    @property
+    def sentence_segments(self) -> list[str]:
+        """M1's sentence segmentation, retained internally and omitted from API JSON."""
+        return list(self._sentence_segments)
 
 
 class ProcessBatchResponse(BaseModel):
