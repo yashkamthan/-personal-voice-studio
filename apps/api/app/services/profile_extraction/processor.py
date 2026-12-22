@@ -19,6 +19,14 @@ from app.services.sample_processing.processor import process_samples
 
 def extract_writing_profile(request: ProfileExtractionRequest) -> WritingProfile:
     """Process a request with M1, then aggregate non-empty unique samples."""
+    profile, _records = extract_writing_profile_with_samples(request)
+    return profile
+
+
+def extract_writing_profile_with_samples(
+    request: ProfileExtractionRequest,
+) -> tuple[WritingProfile, list[ProfileSampleRecord]]:
+    """Return the M2 profile and its already processed included samples for M3."""
     sample_refs = [
         sample.sample_ref or f"sample-{index}"
         for index, sample in enumerate(request.samples, start=1)
@@ -127,7 +135,7 @@ def extract_writing_profile(request: ProfileExtractionRequest) -> WritingProfile
         if comparison.status == "meaningful_variation"
     ]
 
-    return WritingProfile(
+    profile = WritingProfile(
         readiness=readiness,
         readiness_reason=readiness_reason,
         coverage=coverage,
@@ -136,3 +144,4 @@ def extract_writing_profile(request: ProfileExtractionRequest) -> WritingProfile
         context_comparisons=comparisons,
         variation_warnings=variations,
     )
+    return profile, records
