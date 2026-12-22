@@ -19,7 +19,7 @@ def test_smoke_script_reports_missing_credentials_without_request(
     tmp_path, monkeypatch, capsys
 ) -> None:
     env_file = tmp_path / ".env"
-    env_file.write_text("GEMINI_MODEL=gemini-3.8-flash\n", encoding="utf-8")
+    env_file.write_text("GEMINI_MODEL=gemini-3.5-flash-lite\n", encoding="utf-8")
     monkeypatch.setattr(smoke_test_generation, "ENV_FILE", env_file)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
 

@@ -14,7 +14,7 @@ notepad apps/api/.env
 ```
 
 Set `GEMINI_API_KEY` in `apps/api/.env`. `GEMINI_MODEL` is optional and defaults to
-`gemini-3.8-flash` when unset or empty. The `.env` file is ignored by Git; keep the key local.
+`gemini-3.5-flash-lite` when unset or empty. The `.env` file is ignored by Git; keep the key local.
 
 Run the smoke test from `apps/api`:
 

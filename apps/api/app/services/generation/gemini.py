@@ -9,7 +9,7 @@ from google.genai import errors, types
 
 from app.schemas.profiles import ProfileSampleRecord, WritingProfile
 
-DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 REQUEST_TIMEOUT_MILLISECONDS = 60_000
 MAX_EXAMPLES = 3
 MAX_EXAMPLE_CHARACTERS = 1_200
