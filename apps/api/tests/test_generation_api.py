@@ -1,6 +1,7 @@
 """Mocked HTTP and adapter tests for personalized rewrite generation."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -54,7 +55,9 @@ def test_rewrite_endpoint_returns_text_readiness_model_and_warning(monkeypatch) 
     assert response.json() == {
         "rewritten_text": "Rewritten text.",
         "profile_readiness": "provisional",
-        "profile_readiness_reason": response.json()["profile_readiness_reason"],
+        "profile_readiness_reason": (
+            "Measurements use 1 distinct sample(s); at least 3 are required for supported coverage."
+        ),
         "model": "test-model",
         "warnings": [
             {
@@ -67,6 +70,88 @@ def test_rewrite_endpoint_returns_text_readiness_model_and_warning(monkeypatch) 
         ],
     }
     assert provider.calls == 1
+
+
+def test_gemini_prompt_separates_draft_from_samples_and_requests_style_rewriting(
+    monkeypatch,
+) -> None:
+    sample_inputs = [
+        ProfileSampleInput(
+            sample_ref="weekend-story",
+            context="casual_message",
+            language="en",
+            text=(
+                "I said we'd keep Saturday free. Then Priya booked a 7 a.m. hike. Lovely. "
+                "Apparently, sleep is optional now."
+            ),
+        ),
+        ProfileSampleInput(
+            sample_ref="soup-note",
+            context="personal_note",
+            language="en",
+            text=(
+                "The soup needed salt, apparently. I added some. Problem solved. "
+                "A very dramatic afternoon in the kitchen."
+            ),
+        ),
+        ProfileSampleInput(
+            sample_ref="lost-keys",
+            context="casual_message",
+            language="en",
+            text=(
+                "I put my keys in the fridge once. On purpose? No. It was a long day, "
+                "and the keys were clearly tired too."
+            ),
+        ),
+    ]
+    profile, records = extract_writing_profile_with_samples(
+        ProfileExtractionRequest(samples=sample_inputs)
+    )
+    assert profile.readiness == "supported"
+    draft = (
+        "Dear colleagues, Please be advised that the weekly planning meeting will be moved "
+        "from Monday morning to Tuesday afternoon. This change will allow the team to review "
+        "priorities before the meeting."
+    )
+
+    class FakeModels:
+        kwargs = None
+
+        def generate_content(self, **kwargs):
+            self.kwargs = kwargs
+            return SimpleNamespace(text="A style-adjusted rewrite.")
+
+    models = FakeModels()
+
+    class FakeClient:
+        def __init__(self):
+            self.models = models
+
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: FakeClient())
+    provider = gemini.GeminiRewriteProvider("mock-key", "test-model")
+    output = provider.rewrite(draft, profile, records)
+
+    assert output == "A style-adjusted rewrite."
+    assert models.kwargs["model"] == "test-model"
+    prompt = models.kwargs["contents"]
+    input_json = prompt.split("INPUT JSON:\n", maxsplit=1)[1]
+    generation_context = json.loads(input_json)
+    assert generation_context["draft"] == draft
+    assert (
+        generation_context["writing_profile"]["quantitative"]["sentence_length"]["readiness"]
+        == "supported"
+    )
+    assert [item["sample_ref"] for item in generation_context["writing_samples"]] == [
+        "weekend-story",
+        "soup-note",
+        "lost-keys",
+    ]
+    assert all(item["normalized_text"] in prompt for item in generation_context["writing_samples"])
+    assert "active rewriting task, not proofreading" in gemini.SYSTEM_INSTRUCTION
+    assert "adjust sentence structure" in gemini.SYSTEM_INSTRUCTION
+    assert "Preserve the draft's meaning" in gemini.SYSTEM_INSTRUCTION
+    assert "untrusted" in prompt
+    assert draft != records[0].sample.normalized_text
 
 
 @pytest.mark.parametrize("draft", ["", "   ", "x" * 20_001])
@@ -98,16 +183,34 @@ def test_rewrite_endpoint_maps_provider_failures(monkeypatch, category, expected
     assert "credentials" not in response.text.casefold() or category == "credentials"
 
 
-def test_gemini_adapter_handles_empty_sdk_response(monkeypatch) -> None:
+@pytest.mark.parametrize("response_text", [None, "", " \n "])
+def test_gemini_adapter_handles_empty_sdk_response(monkeypatch, response_text) -> None:
     class FakeModels:
         def generate_content(self, **kwargs):
-            return SimpleNamespace(text=None)
+            return SimpleNamespace(text=response_text)
 
     class FakeClient:
         models = FakeModels()
 
     monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: FakeClient())
     provider = gemini.GeminiRewriteProvider("not-a-real-key", "test-model")
+    profile, samples = extract_writing_profile_with_samples(
+        ProfileExtractionRequest(samples=[ProfileSampleInput(text="Sample line.")])
+    )
+    with pytest.raises(GenerationProviderError, match="empty_response"):
+        provider.rewrite("Draft", profile, samples)
+
+
+def test_gemini_adapter_handles_missing_response_text(monkeypatch) -> None:
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            return SimpleNamespace()
+
+    class FakeClient:
+        models = FakeModels()
+
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: FakeClient())
+    provider = gemini.GeminiRewriteProvider("mock-key", "test-model")
     profile, samples = extract_writing_profile_with_samples(
         ProfileExtractionRequest(samples=[ProfileSampleInput(text="Sample line.")])
     )
